@@ -316,7 +316,6 @@ def main():
 
         pickleshare dump /path/to/db > dump.txt
         pickleshare load /path/to/db < dump.txt
-        pickleshare test /path/to/db
     """)
     DB = PickleShareDB
     import sys
@@ -330,21 +329,19 @@ def main():
         if not args: args= ['.']
         db = DB(args[0])
         import pprint
-        pprint.pprint(db.items())
+        pprint.pprint(list(db.items()))
     elif cmd == 'load':
         cont = sys.stdin.read()
         db = DB(args[0])
         data = eval(cont)
         db.clear()
-        for k,v in db.items():
+        items = data.items() if isinstance(data, collections_abc.Mapping) else data
+        for k, v in items:
             db[k] = v
     elif cmd == 'testwait':
         db = DB(args[0])
         db.clear()
         print(db.waitget('250'))
-    elif cmd == 'test':
-        test()
-        stress()
 
 if __name__== "__main__":
     main()

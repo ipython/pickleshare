@@ -1,6 +1,9 @@
 from __future__ import print_function
+import io
 import os
+import sys
 
+import pickleshare
 from pickleshare import PickleShareDB
 
 def test_pickleshare(tmpdir):
@@ -52,3 +55,29 @@ def test_stress(tmpdir):
         sys.stdout.flush()
         if i % 10 == 0:
             db.uncache()
+
+
+def test_cli_dump_and_load(tmpdir, monkeypatch, capsys):
+    db_dir = str(tmpdir.join('db1'))
+    db = PickleShareDB(db_dir)
+    db['existing'] = 'old'
+
+    # Load from a dict literal replaces existing entries with parsed data.
+    monkeypatch.setattr(sys, 'argv', ['pickleshare', 'load', db_dir])
+    monkeypatch.setattr(sys, 'stdin', io.StringIO(u"{'a': 1, 'b': [2, 3]}"))
+    pickleshare.main()
+
+    reloaded = PickleShareDB(db_dir)
+    assert dict(reloaded) == {'a': 1, 'b': [2, 3]}
+
+    # Dump and load round-trips into a second database.
+    monkeypatch.setattr(sys, 'argv', ['pickleshare', 'dump', db_dir])
+    pickleshare.main()
+    dumped = capsys.readouterr().out
+
+    db2_dir = str(tmpdir.join('db2'))
+    monkeypatch.setattr(sys, 'argv', ['pickleshare', 'load', db2_dir])
+    monkeypatch.setattr(sys, 'stdin', io.StringIO(dumped))
+    pickleshare.main()
+
+    assert dict(PickleShareDB(db2_dir)) == {'a': 1, 'b': [2, 3]}
